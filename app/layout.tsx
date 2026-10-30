@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
@@ -11,6 +12,8 @@ export const metadata: Metadata = {
   },
 };
 
+const inter = Inter({ subsets: ["latin"] });
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -18,7 +21,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased">
+      <body className={`antialiased ${inter.className}`}>
+        <script dangerouslySetInnerHTML={{__html: "try{var t=localStorage.getItem('jeff-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}"}} />
         {children}
         <Analytics />
       </body>

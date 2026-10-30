@@ -11,6 +11,8 @@ type Quote = {symbol:string;price:number;change:number};
 function MarketTape() {
   const [quotes,setQuotes]=useState<Quote[]>([]);
   const [unavailable,setUnavailable]=useState(false);
+  const [updatedAt,setUpdatedAt]=useState<number|null>(null);
+  const [now,setNow]=useState(()=>Date.now());
   useEffect(()=>{
     let active=true;
     const controller=new AbortController();
@@ -18,14 +20,17 @@ function MarketTape() {
       try {
         const response=await fetch('/api/markets',{signal:controller.signal});
         if(!response.ok)throw new Error('Feed unavailable');
-        const data=await response.json() as {quotes:Quote[];stale?:boolean};
-        if(active){setQuotes(data.quotes);setUnavailable(Boolean(data.stale));}
+        const data=await response.json() as {quotes:Quote[];updatedAt?:number;stale?:boolean};
+        if(active){setQuotes(data.quotes);setUnavailable(Boolean(data.stale));if(typeof data.updatedAt==='number'&&Number.isFinite(data.updatedAt))setUpdatedAt(data.updatedAt);}
       } catch {if(active)setUnavailable(true);}
     }
     refresh();const interval=window.setInterval(refresh,60000);
-    return()=>{active=false;controller.abort();clearInterval(interval);};
+    const clock=window.setInterval(()=>setNow(Date.now()),10000);
+    return()=>{active=false;controller.abort();clearInterval(interval);clearInterval(clock);};
   },[]);
   const bySymbol=new Map(quotes.map(q=>[q.symbol,q]));
+  const quoteAge=updatedAt===null?null:Math.max(0,Math.floor((now-updatedAt)/1000));
+  const quoteAgeLabel=quoteAge===null?null:quoteAge<60?`${quoteAge}s ago`:`${Math.floor(quoteAge/60)}m ago`;
   return <section className="market" aria-label="Market ticker">
     <div className="market-wrap" tabIndex={0} aria-label="Live prices; hover or focus to pause scrolling">
       <div className="ticker-track">{[0,1].map(copy=><div className="ticker-group" key={copy} aria-hidden={copy===1?true:undefined}>
@@ -34,7 +39,7 @@ function MarketTape() {
         </a>})}
       </div>)}</div>
     </div>
-    <div className="market-caption"><span>US: session change · Crypto: 24h <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a></span>{unavailable&&<span className="feed-status" role="status">{quotes.length?'Last available quotes':'Market feed unavailable'}</span>}</div>
+    <div className="market-caption"><span>US: session change · Crypto: 24h <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a></span>{(unavailable||quoteAgeLabel)&&<span style={{display:'inline-flex',gap:'12px'}}>{unavailable&&<span className="feed-status" role="status">{quotes.length?'Last available quotes':'Market feed unavailable'}</span>}{quoteAgeLabel&&<span className="quote-age">Updated {quoteAgeLabel}</span>}</span>}</div>
   </section>;
 }
 
@@ -49,7 +54,7 @@ export default function Home(){
  <MarketTape/>
  <header className="header"><a href="#about" className="signature-link" aria-label="Jeff Lu home"><Signature/></a><nav aria-label="Main navigation"><a href="#experience">Experience</a><a href="#connect">Connect</a><button className="theme-toggle" onClick={toggleTheme} aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}</button></nav></header>
  <main id="about" className="content"><section className="intro enter"><p className="eyebrow">REAL ESTATE · FINANCE · TECHNOLOGY</p><h1 className="interactive-name" aria-label="Jeff Lu"><span aria-hidden="true">{Array.from("Jeff Lu").map((letter,index)=><span className="name-letter" key={index}>{letter === " " ? "\u00a0" : letter}</span>)}</span><span className="name-dot" aria-hidden="true">.</span></h1><p className="lead">Hi, I’m Jeff. I’m based in Houston and speak <strong>Chinese and English</strong>.</p><p>I have a Master of Finance from Tulane University and work in commercial real estate, focusing on <strong>financial modeling, valuation, and investment research</strong>.</p><p>I’m also researching crypto and quantitative modeling, and exploring how AI can make financial research more useful.</p><div className="socials"><a href="https://github.com/jeffsasha" target="_blank" rel="noreferrer"><Github size={17}/> GitHub</a><a href="https://www.linkedin.com/in/junfeng-jeff-lu/" target="_blank" rel="noreferrer"><Linkedin size={17}/> LinkedIn</a></div></section>
- <section id="experience" className="experience enter later"><h2>Experience<span className="section-line"/></h2><ul className="roles"><li><span className="brand skw"><img src={theme === "dark" ? "/logos/skw-light.png" : "/logos/skw-dark.png"} alt="SKW Realty" width="32" height="15"/></span><div><h3>SKW CRE GROUP</h3><p>Commercial real estate · Financial & market analysis</p></div><time>May 2025 — Present</time></li><li><span className="brand tulane"><img src={theme === "dark" ? "/logos/tulane-dark.svg" : "/logos/tulane-light.svg"} alt="Tulane University" width="20" height="28"/></span><div><h3>Private Company</h3><p>Research Assistant</p></div></li><li><span className="brand role-mark"><ShieldCheck size={23} aria-hidden="true"/></span><div><h3>Insurance Analyst</h3><p>Insurance & financial analysis</p></div></li><li><span className="brand role-mark"><Calculator size={23} aria-hidden="true"/></span><div><h3>Tax Consultant</h3><p>Tax preparation & client support</p></div></li><li><span className="brand fifa"><img src="/logos/fifa.png" alt="FIFA" width="31" height="12"/></span><div><h3>FIFA Volunteer</h3><p>Event & team support</p></div></li></ul></section>
- <section className="education enter later"><h2>Education<span className="section-line"/></h2><div className="education-row"><span className="brand tulane"><img src={theme === "dark" ? "/logos/tulane-dark.svg" : "/logos/tulane-light.svg"} alt="Tulane University" width="20" height="28"/></span><div><h3>Master of Finance</h3><p>Tulane University · A. B. Freeman School of Business</p></div></div></section>
+ <section id="experience" className="experience enter later"><h2>Experience<span className="section-line"/></h2><ul className="roles"><li><span className="brand skw"><img src={theme === "dark" ? "/logos/skw-light.png" : "/logos/skw-dark.png"} alt="SKW Realty" width="32" height="15"/></span><div><h3>SKW CRE GROUP</h3><p>Commercial real estate · Financial & market analysis</p></div><time>May 2025 — Present</time></li><li><span className="brand tulane"><img src={theme === "dark" ? "/logos/tulane-light.svg" : "/logos/tulane-dark.svg"} alt="Tulane University" width="20" height="28"/></span><div><h3>Private Company</h3><p>Research Assistant</p></div></li><li><span className="brand role-mark"><ShieldCheck size={23} aria-hidden="true"/></span><div><h3>Insurance Analyst</h3><p>Insurance & financial analysis</p></div></li><li><span className="brand role-mark"><Calculator size={23} aria-hidden="true"/></span><div><h3>Tax Consultant</h3><p>Tax preparation & client support</p></div></li><li><span className="brand fifa"><img src="/logos/fifa.png" alt="FIFA" width="31" height="12"/></span><div><h3>FIFA Volunteer</h3><p>Event & team support</p></div></li></ul></section>
+ <section className="education enter later"><h2>Education<span className="section-line"/></h2><div className="education-row"><span className="brand tulane"><img src={theme === "dark" ? "/logos/tulane-light.svg" : "/logos/tulane-dark.svg"} alt="Tulane University" width="20" height="28"/></span><div><h3>Master of Finance</h3><p>Tulane University · A. B. Freeman School of Business</p></div></div></section>
  <footer id="connect"><div className="location"><span className="green-dot"/> HOUSTON, TX</div><div className="footer-links"><a href="https://github.com/jeffsasha" target="_blank" rel="noreferrer">GitHub</a><a href="https://www.linkedin.com/in/junfeng-jeff-lu/" target="_blank" rel="noreferrer">LinkedIn</a></div><span className="copyright"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a> 2026 © Jeff Lu</span></footer></main></>;
 }

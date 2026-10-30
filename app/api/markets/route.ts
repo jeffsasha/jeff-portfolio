@@ -14,10 +14,16 @@ async function readMarket(region:string, symbols:string[], prefix:string, suffix
     signal:AbortSignal.timeout(8000)
   });
   if (!response.ok) throw new Error(`Market provider ${response.status}`);
-  const body = await response.json() as {data:{s:string;d:[number,number]}[]};
+  const body = await response.json() as {data?:unknown};
+  if (!Array.isArray(body.data)) return [];
   return body.data.flatMap(row => {
-    const symbol = row.s.split(':')[1].replace(/USD$/,'');
-    return Number.isFinite(row.d[0]) && Number.isFinite(row.d[1]) ? [{symbol,price:row.d[0],change:row.d[1]}] : [];
+    const r = row as {s?:unknown;d?:unknown};
+    if (typeof r?.s !== 'string' || !Array.isArray(r.d)) return [];
+    const ticker = r.s.split(':')[1];
+    if (!ticker) return [];
+    const symbol = ticker.replace(/USD$/,'');
+    const price = r.d[0], change = r.d[1];
+    return typeof price === 'number' && typeof change === 'number' && Number.isFinite(price) && Number.isFinite(change) ? [{symbol,price,change}] : [];
   });
 }
 async function readCrypto() {
